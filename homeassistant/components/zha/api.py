@@ -571,7 +571,7 @@ async def websocket_device_cluster_attributes(hass, connection, msg):
         if attributes is not None:
             for attr_id in attributes:
                 cluster_attributes.append(
-                    {ID: attr_id, ATTR_NAME: attributes[attr_id][0]}
+                    {ID: attr_id, ATTR_NAME: attributes[attr_id].name}
                 )
     _LOGGER.debug(
         "Requested attributes for: %s: %s, %s: '%s', %s: %s, %s: %s",
@@ -620,7 +620,7 @@ async def websocket_device_cluster_commands(hass, connection, msg):
                     {
                         TYPE: CLIENT,
                         ID: cmd_id,
-                        ATTR_NAME: commands[CLUSTER_COMMANDS_CLIENT][cmd_id][0],
+                        ATTR_NAME: commands[CLUSTER_COMMANDS_CLIENT][cmd_id].name,
                     }
                 )
             for cmd_id in commands[CLUSTER_COMMANDS_SERVER]:
@@ -628,7 +628,7 @@ async def websocket_device_cluster_commands(hass, connection, msg):
                     {
                         TYPE: CLUSTER_COMMAND_SERVER,
                         ID: cmd_id,
-                        ATTR_NAME: commands[CLUSTER_COMMANDS_SERVER][cmd_id][0],
+                        ATTR_NAME: commands[CLUSTER_COMMANDS_SERVER][cmd_id].name,
                     }
                 )
     _LOGGER.debug(
