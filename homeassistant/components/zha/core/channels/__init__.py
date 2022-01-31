@@ -162,6 +162,21 @@ class Channels:
     @callback
     def zha_send_event(self, event_data: dict[str, str | int]) -> None:
         """Relay events to hass."""
+        if "args" in event_data:
+            try:
+                compatibility_args = []
+
+                fields = event_data["args"].assigned_fields()
+                for field, value in fields:
+                    if not field.optional:
+                        try:
+                            compatibility_args.append(int(value))
+                        except ValueError:
+                            compatibility_args.append(value)
+                event_data["args"] = compatibility_args
+            except Error:
+                pass
+
         self.zha_device.hass.bus.async_fire(
             "zha_event",
             {
