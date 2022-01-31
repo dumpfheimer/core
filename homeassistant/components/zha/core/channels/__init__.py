@@ -174,7 +174,7 @@ class Channels:
                         except ValueError:
                             compatibility_args.append(value)
                 event_data["args"] = compatibility_args
-            except Error:
+            except:
                 pass
 
         self.zha_device.hass.bus.async_fire(
