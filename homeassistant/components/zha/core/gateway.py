@@ -224,14 +224,23 @@ class ZHAGateway:
             )
         )
 
-        _LOGGER.debug("Loading mains powered devices")
+        _LOGGER.debug("Loading mains powered devices 1")
         await asyncio.gather(
+            *(
+                _throttle(dev, cached=True)
+                for dev in self.devices.values()
+                if dev.is_mains_powered
+            )
+        )
+        _LOGGER.debug("Loading mains powered devices 2")
+        asyncio.gather(
             *(
                 _throttle(dev, cached=False)
                 for dev in self.devices.values()
                 if dev.is_mains_powered
             )
         )
+        _LOGGER.debug("Loading mains powered devices done")
 
     def device_joined(self, device):
         """Handle device joined.
