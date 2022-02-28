@@ -4,10 +4,10 @@
   "config_flow": true,
   "documentation": "https://www.home-assistant.io/integrations/zha",
   "requirements": [
-    "git+https://github.com/puddly/bellows@puddly/zigpy-radio-api#bellows=9.9.9.9",
+    "git+https://github.com/puddly/bellows@puddly/zigpy-radio-api#bellows==9.9.9.9",
     "pyserial==3.5",
     "pyserial-asyncio==0.6",
-    "git+https://github.com/puddly/zigpy-znp@puddly/new-radio-settings-api#zigpy-znp=9.9.9.9",
+    "git+https://github.com/puddly/zigpy-znp@puddly/new-radio-settings-api#zigpy-znp==9.9.9.9",
     "zigpy-deconz==0.14.0",
     "git+https://github.com/puddly/zigpy@puddly/new-radio-settings-api#zigpy==9.9.9",
     "zigpy-xbee==0.14.0",
