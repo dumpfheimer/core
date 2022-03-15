@@ -4,7 +4,12 @@ from __future__ import annotations
 from enum import Enum
 import functools
 
+from zigpy.endpoint import Endpoint
+from zigpy.types import Bool
+from zigpy.zcl import foundation
+from zigpy.zcl.clusters.general import OnOff
 from zigpy.zcl.clusters.security import IasWd
+from zigpy.zcl.foundation import Status
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
@@ -14,12 +19,13 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .core import discovery
-from .core.const import CHANNEL_IAS_WD, DATA_ZHA, SIGNAL_ADD_ENTITIES, Strobe
+from .core.const import CHANNEL_IAS_WD, DATA_ZHA, SIGNAL_ADD_ENTITIES, Strobe, CHANNEL_ON_OFF
 from .core.registries import ZHA_ENTITIES
 from .core.typing import ChannelType, ZhaDeviceType
 from .entity import ZhaEntity
 
 MULTI_MATCH = functools.partial(ZHA_ENTITIES.multipass_match, Platform.SELECT)
+GROUP_MATCH = functools.partial(ZHA_ENTITIES.group_match, Platform.SELECT)
 
 
 async def async_setup_entry(
@@ -68,7 +74,8 @@ class ZHAEnumSelectEntity(ZhaEntity, SelectEntity):
         option = self._channel.data_cache.get(self._attr_name)
         if option is None:
             return None
-        return option.name.replace("_", " ")
+        name = option.name if hasattr(option, "name") else option.__name__
+        return name.replace("_", " ")
 
     async def async_select_option(self, option: str | int) -> None:
         """Change the selected option."""
@@ -131,3 +138,36 @@ class ZHADefaultStrobeSelectEntity(ZHANonZCLSelectEntity, id_suffix=Strobe.__nam
     """Representation of a ZHA default siren strobe select entity."""
 
     _enum: Enum = Strobe
+
+
+def dynamic_attribute_select_entity(name, attribute: foundation.ZCLAttributeDef, channel: ChannelType):
+    class ZHADynamicEnumSelectEntity(ZHANonZCLSelectEntity, id_suffix=name):
+        """Representation of a ZHA default siren strobe select entity."""
+
+        _enum: Enum = attribute.type
+
+        async def async_select_option(self, option: str | int) -> None:
+            """Change the selected option."""
+            self._channel.data_cache[self._attr_name] = self._enum[option.replace(" ", "_")]
+
+            response = await channel.cluster.write_attributes({attribute.id: self._enum[option]})
+            if response is not None:
+                if len(response) > 0 and len(response[0]) > 0 and hasattr(response[0][0], "status"):
+                    status = response[0][0].status
+                    if status == Status.SUCCESS:
+                        channel.cluster.update_attribute(attribute.id, self._enum[option])
+                        self.async_write_ha_state()
+                        return
+
+        async def async_update(self) -> None:
+            """Retrieve latest state."""
+            read_response = await channel.cluster.read_attributes([attribute.id])
+            if len(read_response) > 0 and attribute.id in read_response[0] and read_response[0][attribute.id] in self._enum:
+                self._channel.data_cache[self._attr_name] = self._enum
+
+        async def async_added_to_hass(self) -> None:
+            await super().async_added_to_hass()
+            if not self._attr_name in self._channel.data_cache:
+                await self.async_update()
+
+    return ZHADynamicEnumSelectEntity

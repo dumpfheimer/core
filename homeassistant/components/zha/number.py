@@ -2,7 +2,11 @@
 import functools
 import logging
 
-from homeassistant.components.number import NumberEntity
+from zigpy.endpoint import Endpoint
+from zigpy.zcl import foundation
+from zigpy.zcl.foundation import Status
+
+from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
@@ -17,6 +21,7 @@ from .core.const import (
     SIGNAL_ATTR_UPDATED,
 )
 from .core.registries import ZHA_ENTITIES
+from .core.typing import ChannelType
 from .entity import ZhaEntity
 
 _LOGGER = logging.getLogger(__name__)
@@ -343,3 +348,62 @@ class ZhaNumber(ZhaEntity, NumberEntity):
                 "present_value", from_cache=False
             )
             _LOGGER.debug("read value=%s", value)
+
+
+def dynamic_attribute_number_entity(name, attribute: foundation.ZCLAttributeDef, channel: ChannelType):
+    class ZHADynamicEnumNumberEntity(ZhaEntity, NumberEntity, id_suffix=name):
+        """Representation of a ZHA default siren strobe select entity."""
+
+        _name = None
+        _type = attribute.type
+
+        def __init__(self, unique_id, zha_device, channels, **kwargs):
+            """Init this entity."""
+            super().__init__(unique_id, zha_device, channels, **kwargs)
+            self._name = name
+            self._attr_step = 1
+            self._attr_mode = NumberMode.AUTO
+            self._attr_value = None
+
+            if attribute.type._signed:
+                self._attr_min_value = - (1 << (attribute.type._bits - 1))
+            else:
+                self._attr_min_value = 0
+
+            if attribute.type._signed:
+                self._attr_max_value = (1 << (attribute.type._bits - 1)) - 1
+            else:
+                self._attr_max_value = (1 << attribute.type._bits) - 1
+
+        async def async_set_value(self, value) -> None:
+            """Change the selected option."""
+            response = await channel.cluster.write_attributes({attribute.id: value})
+            if response is not None:
+                if len(response) > 0 and len(response[0]) > 0 and hasattr(response[0][0], "status"):
+                    status = response[0][0].status
+                    if status == Status.SUCCESS:
+                        await super().async_set_value(value)
+                        channel.cluster.update_attribute(attribute.id, value)
+                        return
+
+        async def async_update(self) -> None:
+            """Retrieve latest state."""
+            read_response = await channel.cluster.read_attributes([attribute.id])
+            if len(read_response) > 0:
+                self._attr_value = read_response[0][attribute.id]
+
+        async def async_added_to_hass(self) -> None:
+            await super().async_added_to_hass()
+            if self._attr_value is None:
+                return await self.async_update()
+
+        @property
+        def name(self):
+            """Return the name of the number entity."""
+            return self._name
+
+        @property
+        def step(self):
+            return 1
+
+    return ZHADynamicEnumNumberEntity

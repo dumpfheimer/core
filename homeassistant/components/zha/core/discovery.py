@@ -1,9 +1,12 @@
 """Device discovery functions for Zigbee Home Automation."""
 from __future__ import annotations
 
+import logging
 from collections import Counter
 from collections.abc import Callable
-import logging
+
+import zigpy.types as t
+from zigpy.types import FixedIntType
 
 from homeassistant import const as ha_const
 from homeassistant.core import HomeAssistant, callback
@@ -12,8 +15,8 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_send,
 )
 from homeassistant.helpers.entity_registry import async_entries_for_device
-
 from . import const as zha_const, registries as zha_regs, typing as zha_typing
+from .channels import base
 from .. import (  # noqa: F401 pylint: disable=unused-import,
     alarm_control_panel,
     binary_sensor,
@@ -30,7 +33,8 @@ from .. import (  # noqa: F401 pylint: disable=unused-import,
     siren,
     switch,
 )
-from .channels import base
+from ..number import dynamic_attribute_number_entity
+from ..select import dynamic_attribute_select_entity
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -68,6 +72,7 @@ class ProbeEndpoint:
         self.discover_by_device_type(channel_pool)
         self.discover_multi_entities(channel_pool)
         self.discover_by_cluster_id(channel_pool)
+        self.discover_configuration_entities(channel_pool)
         zha_regs.ZHA_ENTITIES.clean_up()
 
     @callback
@@ -121,6 +126,21 @@ class ProbeEndpoint:
 
         # until we can get rid off registries
         self.handle_on_off_output_cluster_exception(channel_pool)
+
+    @callback
+    def discover_configuration_entities(self, channel_pool: zha_typing.ChannelPoolType) -> None:
+        channel_pool = channel_pool
+        for channel_id in channel_pool.all_channels:
+            channel = channel_pool.all_channels[channel_id]
+            if hasattr(channel.cluster, "expose"):
+                for attr_id in channel.cluster.expose:
+                    if attr_id in channel.cluster.attributes:
+                        attribute = channel.cluster.attributes[attr_id]
+                        if 'w' in attribute.access:
+                            if issubclass(attribute.type, t.enum8):
+                                channel_pool.async_new_entity("select", dynamic_attribute_select_entity(f"{attribute.name}", attribute, channel), f"{channel_id}_{attr_id}_conf", [channel])
+                            elif issubclass(attribute.type, FixedIntType):
+                                channel_pool.async_new_entity("number", dynamic_attribute_number_entity(f"{attribute.name}", attribute, channel), f"{channel_id}_{attr_id}_conf", [channel])
 
     @staticmethod
     def probe_single_cluster(
