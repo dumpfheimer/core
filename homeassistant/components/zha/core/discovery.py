@@ -138,10 +138,14 @@ class ProbeEndpoint:
                     if attr_id in channel.cluster.attributes:
                         attribute = channel.cluster.attributes[attr_id]
                         if 'w' in attribute.access:
+                            unique_id = channel_pool.manufacturer.lower()
+                            unique_id += "_" + channel_pool.model.lower()
+                            unique_id += "_" + channel_pool.unique_id
+                            unique_id += "_" + str(attribute.id)
                             if attribute.type.__class__ == _IntEnumMeta:
-                                channel_pool.async_new_entity("select", dynamic_attribute_select_entity(f"{attribute.name}", attribute, channel), f"{channel_id}_{attr_id}_conf", [channel])
+                                channel_pool.async_new_entity("select", dynamic_attribute_select_entity(attribute, channel), unique_id, [channel])
                             elif issubclass(attribute.type, FixedIntType):
-                                channel_pool.async_new_entity("number", dynamic_attribute_number_entity(f"{attribute.name}", attribute, channel), f"{channel_id}_{attr_id}_conf", [channel])
+                                channel_pool.async_new_entity("number", dynamic_attribute_number_entity(attribute, channel), unique_id, [channel])
                             else:
                                 _LOGGER.warning(
                                     "cluster '%s' wants to expose attribute with id '%s' but the attribute has an unsopported type '%s'",

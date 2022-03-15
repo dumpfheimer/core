@@ -2,17 +2,15 @@
 import functools
 import logging
 
-from zigpy.endpoint import Endpoint
 from zigpy.zcl import foundation
 from zigpy.zcl.foundation import Status
 
 from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import Platform
+from homeassistant.const import Platform, ENTITY_CATEGORY_CONFIG
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-
 from .core import discovery
 from .core.const import (
     CHANNEL_ANALOG_OUTPUT,
@@ -350,17 +348,17 @@ class ZhaNumber(ZhaEntity, NumberEntity):
             _LOGGER.debug("read value=%s", value)
 
 
-def dynamic_attribute_number_entity(name, attribute: foundation.ZCLAttributeDef, channel: ChannelType):
-    class ZHADynamicEnumNumberEntity(ZhaEntity, NumberEntity, id_suffix=name):
+def dynamic_attribute_number_entity(attribute: foundation.ZCLAttributeDef, channel: ChannelType):
+    class ZHADynamicEnumNumberEntity(ZhaEntity, NumberEntity):
         """Representation of a ZHA default siren strobe select entity."""
 
+        _attr_entity_category = ENTITY_CATEGORY_CONFIG
         _name = None
         _type = attribute.type
 
         def __init__(self, unique_id, zha_device, channels, **kwargs):
             """Init this entity."""
             super().__init__(unique_id, zha_device, channels, **kwargs)
-            self._name = name
             self._attr_step = 1
             self._attr_mode = NumberMode.AUTO
             self._attr_value = None
@@ -405,5 +403,10 @@ def dynamic_attribute_number_entity(name, attribute: foundation.ZCLAttributeDef,
         @property
         def step(self):
             return 1
+
+        @property
+        def available(self) -> bool:
+            """Return entity availability."""
+            return True
 
     return ZHADynamicEnumNumberEntity

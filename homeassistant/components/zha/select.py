@@ -1,13 +1,10 @@
 """Support for ZHA controls using the select platform."""
 from __future__ import annotations
 
-from enum import Enum
 import functools
+from enum import Enum
 
-from zigpy.endpoint import Endpoint
-from zigpy.types import Bool
 from zigpy.zcl import foundation
-from zigpy.zcl.clusters.general import OnOff
 from zigpy.zcl.clusters.security import IasWd
 from zigpy.zcl.foundation import Status
 
@@ -17,9 +14,8 @@ from homeassistant.const import ENTITY_CATEGORY_CONFIG, STATE_UNKNOWN, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-
 from .core import discovery
-from .core.const import CHANNEL_IAS_WD, DATA_ZHA, SIGNAL_ADD_ENTITIES, Strobe, CHANNEL_ON_OFF
+from .core.const import CHANNEL_IAS_WD, DATA_ZHA, SIGNAL_ADD_ENTITIES, Strobe
 from .core.registries import ZHA_ENTITIES
 from .core.typing import ChannelType, ZhaDeviceType
 from .entity import ZhaEntity
@@ -140,8 +136,8 @@ class ZHADefaultStrobeSelectEntity(ZHANonZCLSelectEntity, id_suffix=Strobe.__nam
     _enum: Enum = Strobe
 
 
-def dynamic_attribute_select_entity(name, attribute: foundation.ZCLAttributeDef, channel: ChannelType):
-    class ZHADynamicEnumSelectEntity(ZHANonZCLSelectEntity, id_suffix=name):
+def dynamic_attribute_select_entity(attribute: foundation.ZCLAttributeDef, channel: ChannelType):
+    class ZHADynamicEnumSelectEntity(ZHANonZCLSelectEntity):
         """Representation of a ZHA default siren strobe select entity."""
 
         _enum: Enum = attribute.type
