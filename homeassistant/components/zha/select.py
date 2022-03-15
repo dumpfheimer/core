@@ -143,11 +143,16 @@ def dynamic_attribute_select_entity(attribute: foundation.ZCLAttributeDef, chann
         """Representation of a ZHA default siren strobe select entity."""
 
         _enum: Enum = None
+        _display_name = None
 
         def __init__(self, unique_id, zha_device, channels, **kwargs):
             """Init this entity."""
             if attribute.type.__class__ == _IntEnumMeta:
                 self._enum = attribute.type
+                if self._enum.__name__ != "Bool":
+                    self._display_name = self._enum.__name__
+                else:
+                    self._display_name = attribute.name
             else:
                 values = {}
                 attrs = vars(attribute.type)
@@ -158,6 +163,7 @@ def dynamic_attribute_select_entity(attribute: foundation.ZCLAttributeDef, chann
                         if issubclass(t, int):
                             values[attr] = val
                 self._enum = Enum(attribute.type.__name__, values)
+                self._display_name = self._enum.__name__
             super().__init__(unique_id, zha_device, channels, **kwargs)
 
         async def async_select_option(self, option: str | int) -> None:
@@ -192,6 +198,6 @@ def dynamic_attribute_select_entity(attribute: foundation.ZCLAttributeDef, chann
 
         @property
         def name(self) -> str | None:
-            return self._enum.__name__
+            return self._display_name
 
     return ZHADynamicEnumSelectEntity

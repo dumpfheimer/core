@@ -131,8 +131,8 @@ class ProbeEndpoint:
     @callback
     def discover_configuration_entities(self, channel_pool: zha_typing.ChannelPoolType) -> None:
         channel_pool = channel_pool
-        for channel_id in channel_pool.all_channels:
-            channel = channel_pool.all_channels[channel_id]
+        for channel_id in channel_pool.claimed_channels:
+            channel = channel_pool.claimed_channels[channel_id]
             if hasattr(channel.cluster, "expose"):
                 for attr_id in channel.cluster.expose:
                     if attr_id in channel.cluster.attributes:
