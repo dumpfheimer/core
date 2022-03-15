@@ -1,9 +1,11 @@
 """Support for ZHA controls using the select platform."""
 from __future__ import annotations
 
+import enum
 import functools
 from enum import Enum
 
+from zigpy.types.basic import _IntEnumMeta
 from zigpy.zcl import foundation
 from zigpy.zcl.clusters.security import IasWd
 from zigpy.zcl.foundation import Status
@@ -140,13 +142,29 @@ def dynamic_attribute_select_entity(attribute: foundation.ZCLAttributeDef, chann
     class ZHADynamicEnumSelectEntity(ZHANonZCLSelectEntity):
         """Representation of a ZHA default siren strobe select entity."""
 
-        _enum: Enum = attribute.type
+        _enum: Enum = None
+
+        def __init__(self, unique_id, zha_device, channels, **kwargs):
+            """Init this entity."""
+            if attribute.type.__class__ == _IntEnumMeta:
+                self._enum = attribute.type
+            else:
+                values = {}
+                attrs = vars(attribute.type)
+                for attr in attrs:
+                    if not attr.startswith("_"):
+                        val = attrs[attr]
+                        t = type(val)
+                        if issubclass(t, int):
+                            values[attr] = val
+                self._enum = Enum(attribute.type.__name__, values)
+            super().__init__(unique_id, zha_device, channels, **kwargs)
 
         async def async_select_option(self, option: str | int) -> None:
             """Change the selected option."""
             self._channel.data_cache[self._attr_name] = self._enum[option.replace(" ", "_")]
 
-            response = await channel.cluster.write_attributes({attribute.id: self._enum[option]})
+            response = await channel.cluster.write_attributes({attribute.id: self._enum[option].value})
             if response is not None:
                 if len(response) > 0 and len(response[0]) > 0 and hasattr(response[0][0], "status"):
                     status = response[0][0].status
@@ -154,12 +172,18 @@ def dynamic_attribute_select_entity(attribute: foundation.ZCLAttributeDef, chann
                         channel.cluster.update_attribute(attribute.id, self._enum[option])
                         self.async_write_ha_state()
                         return
+                else:
+                    raise Exception("Not set")
 
         async def async_update(self) -> None:
             """Retrieve latest state."""
             read_response = await channel.cluster.read_attributes([attribute.id])
-            if len(read_response) > 0 and attribute.id in read_response[0] and read_response[0][attribute.id] in self._enum:
-                self._channel.data_cache[self._attr_name] = read_response[0][attribute.id]
+            if len(read_response) > 0 and attribute.id in read_response[0]:
+                try:
+                    if read_response[0][attribute.id] in self._enum:
+                        self._channel.data_cache[self._attr_name] = read_response[0][attribute.id]
+                except TypeError:
+                    self._channel.data_cache[self._attr_name] = self._enum(read_response[0][attribute.id])
 
         async def async_added_to_hass(self) -> None:
             await super().async_added_to_hass()

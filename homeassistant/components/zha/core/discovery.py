@@ -144,10 +144,12 @@ class ProbeEndpoint:
                             unique_id += "_" + str(channel.cluster.endpoint.endpoint_id)
                             unique_id += "_" + attribute.name
 
-                            if attribute.type.__class__ == _IntEnumMeta:
-                                channel_pool.async_new_entity("select", dynamic_attribute_select_entity(attribute, channel), unique_id, [channel])
-                            elif issubclass(attribute.type, FixedIntType):
+                            if issubclass(attribute.type, FixedIntType) and attribute.type.__module__ == "zigpy.types.basic":
+                                # handle the integers (no specified enum-like wrapping structure)
                                 channel_pool.async_new_entity("number", dynamic_attribute_number_entity(attribute, channel), unique_id, [channel])
+                            elif issubclass(attribute.type, FixedIntType) or attribute.type.__class__ == _IntEnumMeta:
+                                # either its an enum or it is a wrapped integer with specific values
+                                channel_pool.async_new_entity("select", dynamic_attribute_select_entity(attribute, channel), unique_id, [channel])
                             else:
                                 _LOGGER.warning(
                                     "cluster '%s' wants to expose attribute with id '%s' but the attribute has an unsopported type '%s'",
