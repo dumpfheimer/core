@@ -386,9 +386,9 @@ def dynamic_attribute_number_entity(attribute: foundation.ZCLAttributeDef, chann
 
         async def async_update(self) -> None:
             """Retrieve latest state."""
-            read_response = await channel.cluster.read_attributes([attribute.id])
-            if len(read_response) > 0:
-                self._attr_value = read_response[0][attribute.id]
+            response = await channel.cluster.read_attributes([attribute.id])
+            if len(response) > 0 and attribute.id in response[0]:
+                self._attr_value = response[0][attribute.id]
 
         async def async_added_to_hass(self) -> None:
             await super().async_added_to_hass()
