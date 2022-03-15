@@ -7,6 +7,7 @@ from collections.abc import Callable
 
 import zigpy.types as t
 from zigpy.types import FixedIntType
+from zigpy.types.basic import _IntEnumMeta
 
 from homeassistant import const as ha_const
 from homeassistant.core import HomeAssistant, callback
@@ -137,10 +138,29 @@ class ProbeEndpoint:
                     if attr_id in channel.cluster.attributes:
                         attribute = channel.cluster.attributes[attr_id]
                         if 'w' in attribute.access:
-                            if issubclass(attribute.type, t.enum8):
+                            if attribute.type.__class__ == _IntEnumMeta:
                                 channel_pool.async_new_entity("select", dynamic_attribute_select_entity(f"{attribute.name}", attribute, channel), f"{channel_id}_{attr_id}_conf", [channel])
                             elif issubclass(attribute.type, FixedIntType):
                                 channel_pool.async_new_entity("number", dynamic_attribute_number_entity(f"{attribute.name}", attribute, channel), f"{channel_id}_{attr_id}_conf", [channel])
+                            else:
+                                _LOGGER.warning(
+                                    "cluster '%s' wants to expose attribute with id '%s' but the attribute has an unsopported type '%s'",
+                                    channel.cluster.name,
+                                    attr_id,
+                                    str(attribute.type)
+                                )
+                        else:
+                            _LOGGER.warning(
+                                "cluster '%s' wants to expose attribute with id '%s' but the attribute is not writable",
+                                channel.cluster.name,
+                                attr_id,
+                            )
+                    else:
+                        _LOGGER.warning(
+                            "cluster '%s' wants to expose attribute with id '%s' but the attribute was not present",
+                            channel.cluster.name,
+                            attr_id,
+                        )
 
     @staticmethod
     def probe_single_cluster(
