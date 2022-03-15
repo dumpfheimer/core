@@ -353,8 +353,6 @@ def dynamic_attribute_number_entity(attribute: foundation.ZCLAttributeDef, chann
         """Representation of a ZHA default siren strobe select entity."""
 
         _attr_entity_category = ENTITY_CATEGORY_CONFIG
-        _name = None
-        _type = attribute.type
 
         def __init__(self, unique_id, zha_device, channels, **kwargs):
             """Init this entity."""
@@ -362,6 +360,8 @@ def dynamic_attribute_number_entity(attribute: foundation.ZCLAttributeDef, chann
             self._attr_step = 1
             self._attr_mode = NumberMode.AUTO
             self._attr_value = None
+            self._name = attribute.name
+            self._type = attribute.type
 
             if attribute.type._signed:
                 self._attr_min_value = - (1 << (attribute.type._bits - 1))

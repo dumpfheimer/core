@@ -159,11 +159,15 @@ def dynamic_attribute_select_entity(attribute: foundation.ZCLAttributeDef, chann
             """Retrieve latest state."""
             read_response = await channel.cluster.read_attributes([attribute.id])
             if len(read_response) > 0 and attribute.id in read_response[0] and read_response[0][attribute.id] in self._enum:
-                self._channel.data_cache[self._attr_name] = self._enum
+                self._channel.data_cache[self._attr_name] = read_response[0][attribute.id]
 
         async def async_added_to_hass(self) -> None:
             await super().async_added_to_hass()
             if not self._attr_name in self._channel.data_cache:
                 await self.async_update()
+
+        @property
+        def name(self) -> str | None:
+            return self._enum.__name__
 
     return ZHADynamicEnumSelectEntity

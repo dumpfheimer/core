@@ -141,7 +141,9 @@ class ProbeEndpoint:
                             unique_id = channel_pool.manufacturer.lower()
                             unique_id += "_" + channel_pool.model.lower()
                             unique_id += "_" + channel_pool.unique_id
-                            unique_id += "_" + str(attribute.id)
+                            unique_id += "_" + str(channel.cluster.endpoint.endpoint_id)
+                            unique_id += "_" + attribute.name
+
                             if attribute.type.__class__ == _IntEnumMeta:
                                 channel_pool.async_new_entity("select", dynamic_attribute_select_entity(attribute, channel), unique_id, [channel])
                             elif issubclass(attribute.type, FixedIntType):
