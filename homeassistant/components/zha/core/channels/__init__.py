@@ -170,7 +170,7 @@ class Channels:
     def zha_send_event(self, event_data: dict[str, str | int]) -> None:
         """Relay events to hass."""
         if "args" in event_data:
-            event_data["args"] = [a for a in event_data["args"] if a is not None]
+            event_data["args"] = [value for field, value in event_data["args"].assigned_fields() if not field.optional]
         self.zha_device.hass.bus.async_fire(
             "zha_event",
             {
