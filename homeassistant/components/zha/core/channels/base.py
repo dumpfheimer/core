@@ -368,7 +368,7 @@ class ZigbeeChannel(LogMixin):
         """Relay events to hass."""
 
         if isinstance(arg, CommandSchema):
-            args = [a for a in arg if a is not None]
+            args = [a for f, a in arg.assigned_fields() if a is not None and not f.optional]
             params = arg.as_dict()
         elif isinstance(arg, (list, dict)):
             # Quirks can directly send lists and dicts to ZHA this way
