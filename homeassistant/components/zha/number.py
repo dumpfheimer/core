@@ -2,16 +2,20 @@
 import functools
 import logging
 
-from homeassistant.components.number import NumberEntity
+from zigpy.zcl.foundation import Status
+
+from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .core import discovery
 from .core.const import (
     CHANNEL_ANALOG_OUTPUT,
+    CHANNEL_LEVEL,
     DATA_ZHA,
     SIGNAL_ADD_ENTITIES,
     SIGNAL_ATTR_UPDATED,
@@ -21,6 +25,7 @@ from .entity import ZhaEntity
 
 _LOGGER = logging.getLogger(__name__)
 
+MULTI_MATCH = functools.partial(ZHA_ENTITIES.multipass_match, Platform.NUMBER)
 STRICT_MATCH = functools.partial(ZHA_ENTITIES.strict_match, Platform.NUMBER)
 
 
@@ -343,3 +348,74 @@ class ZhaNumber(ZhaEntity, NumberEntity):
                 "present_value", from_cache=False
             )
             _LOGGER.debug("read value=%s", value)
+
+
+class ZHANumberConfigurationEntity(ZhaEntity, NumberEntity):
+    """Representation of a ZHA default siren strobe select entity."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    _channel = None
+    _name = None
+    _type = None
+
+    def __init_subclass__(cls, **kwargs) -> None:
+        cls._attr_name = kwargs["attribute_name"]
+        super().__init_subclass__(id_suffix=cls._attr_name)
+
+    def __init__(self, unique_id, zha_device, channels, **kwargs):
+        """Init this entity."""
+        self._channel = channels[0]
+        self._zcl_attribute_def = self._channel.cluster.attributes_by_name[self._attr_name]
+        self._type = self._zcl_attribute_def.type
+        super().__init__(unique_id, zha_device, channels, **kwargs)
+        self._name = self._attr_name
+        self._attr_step = 1
+        self._attr_mode = NumberMode.AUTO
+        self._attr_value = None
+
+        if self._zcl_attribute_def.type._signed:
+            self._attr_min_value = - (1 << (self._zcl_attribute_def.type._bits - 1))
+        else:
+            self._attr_min_value = 0
+
+        if self._zcl_attribute_def.type._signed:
+            self._attr_max_value = (1 << (self._zcl_attribute_def.type._bits - 1)) - 1
+        else:
+            self._attr_max_value = (1 << self._zcl_attribute_def.type._bits) - 1
+
+    async def async_set_value(self, value) -> None:
+        """Change the selected option."""
+        response = await self._channel.cluster.write_attributes({self._zcl_attribute_def.id: value})
+        if response is not None:
+            if len(response) > 0 and len(response[0]) > 0 and hasattr(response[0][0], "status"):
+                status = response[0][0].status
+                if status == Status.SUCCESS:
+                    self._channel.cluster.update_attribute(self._zcl_attribute_def.id, value)
+                    self.async_write_ha_state()
+                    return
+
+    async def async_update(self) -> None:
+        """Retrieve latest state."""
+        read_response = await self._channel.cluster.read_attributes([self._zcl_attribute_def.id])
+        if len(read_response) > 0:
+            self._attr_value = read_response[0][self._zcl_attribute_def.id]
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if self._attr_value is None:
+            return await self.async_update()
+
+    @property
+    def name(self):
+        """Return the name of the number entity."""
+        return self._name
+
+    @property
+    def step(self):
+        return 1
+
+
+@MULTI_MATCH(channel_names=CHANNEL_LEVEL)
+class ZHADefaultStartUpOnOffSelectEntity(ZHANumberConfigurationEntity, attribute_name="start_up_current_level"):
+    """Representation of a ZHA default start up on off select entity."""

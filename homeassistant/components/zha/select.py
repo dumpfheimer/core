@@ -5,6 +5,7 @@ from enum import Enum
 import functools
 
 from zigpy.zcl.clusters.security import IasWd
+from zigpy.zcl.foundation import Status
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
@@ -15,7 +16,7 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .core import discovery
-from .core.const import CHANNEL_IAS_WD, DATA_ZHA, SIGNAL_ADD_ENTITIES, Strobe
+from .core.const import CHANNEL_IAS_WD, CHANNEL_ON_OFF, DATA_ZHA, SIGNAL_ADD_ENTITIES, Strobe
 from .core.registries import ZHA_ENTITIES
 from .core.typing import ChannelType, ZhaDeviceType
 from .entity import ZhaEntity
@@ -100,6 +101,52 @@ class ZHANonZCLSelectEntity(ZHAEnumSelectEntity):
         return True
 
 
+class ZHAEnumSelectConfigurationEntity(ZHANonZCLSelectEntity):
+    """Representation of a ZHA default siren strobe select entity."""
+
+    _enum: Enum = None
+
+    def __init_subclass__(cls, **kwargs) -> None:
+        cls._attr_name = kwargs["attribute_name"]
+        super().__init_subclass__(id_suffix=cls._attr_name)
+
+    def __init__(
+        self,
+        unique_id: str,
+        zha_device: ZhaDeviceType,
+        channels: list[ChannelType],
+        **kwargs,
+    ) -> None:
+        self._zcl_attribute_def = channels[0].cluster.attributes_by_name[self._attr_name]
+        self._enum = self._zcl_attribute_def.type
+        super().__init__(unique_id, zha_device, channels)
+
+    async def async_select_option(self, option: str | int) -> None:
+        """Change the selected option."""
+        self._channel.data_cache[self._attr_name] = self._enum[option.replace(" ", "_")]
+
+        response = await self._channel.cluster.write_attributes({self._zcl_attribute_def.id: self._enum[option]})
+        if response is not None:
+            if len(response) > 0 and len(response[0]) > 0 and hasattr(response[0][0], "status"):
+                status = response[0][0].status
+                if status == Status.SUCCESS:
+                    self._channel.cluster.update_attribute(self._zcl_attribute_def.id, self._enum[option])
+                    self.async_write_ha_state()
+                    return
+
+    async def async_update(self) -> None:
+        """Retrieve latest state."""
+        read_response = await self._channel.cluster.read_attributes([self._zcl_attribute_def.id])
+        if len(read_response) > 0 and self._zcl_attribute_def.id in read_response[0] and read_response[0][
+            self._zcl_attribute_def.id] in self._enum:
+            self._channel.data_cache[self._attr_name] = self._enum
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if not self._attr_name in self._channel.data_cache:
+            await self.async_update()
+
+
 @MULTI_MATCH(channel_names=CHANNEL_IAS_WD)
 class ZHADefaultToneSelectEntity(
     ZHANonZCLSelectEntity, id_suffix=IasWd.Warning.WarningMode.__name__
@@ -132,3 +179,8 @@ class ZHADefaultStrobeSelectEntity(ZHANonZCLSelectEntity, id_suffix=Strobe.__nam
     """Representation of a ZHA default siren strobe select entity."""
 
     _enum: Enum = Strobe
+
+
+@MULTI_MATCH(channel_names=CHANNEL_ON_OFF)
+class ZHADefaultStartUpOnOffSelectEntity(ZHAEnumSelectConfigurationEntity, attribute_name="start_up_on_off"):
+    """Representation of a ZHA default start up on off select entity."""

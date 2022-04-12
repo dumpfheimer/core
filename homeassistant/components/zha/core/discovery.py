@@ -177,16 +177,19 @@ class ProbeEndpoint:
 
     @staticmethod
     @callback
-    def discover_multi_entities(channel_pool: ChannelPool) -> None:
+    def discover_multi_entities(channel_pool: ChannelPool, match_only_remaining_channels: bool = False) -> None:
         """Process an endpoint on and discover multiple entities."""
 
         ep_profile_id = channel_pool.endpoint.profile_id
         ep_device_type = channel_pool.endpoint.device_type
         cmpt_by_dev_type = zha_regs.DEVICE_CLASS[ep_profile_id].get(ep_device_type)
-        remaining_channels = channel_pool.unclaimed_channels()
+        if match_only_remaining_channels:
+            multi_match_channels = channel_pool.unclaimed_channels()
+        else:
+            multi_match_channels = [channel_pool.all_channels[channel_id] for channel_id in channel_pool.all_channels]
 
         matches, claimed = zha_regs.ZHA_ENTITIES.get_multi_entity(
-            channel_pool.manufacturer, channel_pool.model, remaining_channels
+            channel_pool.manufacturer, channel_pool.model, multi_match_channels
         )
 
         channel_pool.claim_channels(claimed)
