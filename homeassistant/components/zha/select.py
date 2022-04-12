@@ -68,9 +68,10 @@ class ZHAEnumSelectEntity(ZhaEntity, SelectEntity):
     def current_option(self) -> str | None:
         """Return the selected entity option to represent the entity state."""
         option = self._channel.data_cache.get(self._attr_name)
-        if option is None or option.name is None:
+        if option is not None and hasattr(option, "name"):
+            return option.name.replace("_", " ")
+        else:
             return None
-        return option.name.replace("_", " ")
 
     async def async_select_option(self, option: str | int) -> None:
         """Change the selected option."""
