@@ -124,13 +124,12 @@ class ZHAEnumSelectConfigurationEntity(ZHANonZCLSelectEntity):
 
     async def async_select_option(self, option: str | int) -> None:
         """Change the selected option."""
-        self._channel.data_cache[self._attr_name] = self._enum[option.replace(" ", "_")]
-
         response = await self._channel.cluster.write_attributes({self._zcl_attribute_def.id: self._enum[option]})
         if response is not None:
             if len(response) > 0 and len(response[0]) > 0 and hasattr(response[0][0], "status"):
                 status = response[0][0].status
                 if status == Status.SUCCESS:
+                    self._channel.data_cache[self._attr_name] = self._enum[option.replace(" ", "_")]
                     self._channel.cluster.update_attribute(self._zcl_attribute_def.id, self._enum[option])
                     self.async_write_ha_state()
                     return
