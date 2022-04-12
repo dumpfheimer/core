@@ -417,5 +417,5 @@ class ZHANumberConfigurationEntity(ZhaEntity, NumberEntity):
 
 
 @MULTI_MATCH(channel_names=CHANNEL_LEVEL)
-class ZHADefaultStartUpOnOffSelectEntity(ZHANumberConfigurationEntity, attribute_name="start_up_current_level"):
-    """Representation of a ZHA default start up on off select entity."""
+class ZHADefaultStartUpCurrentLevelNumberEntity(ZHANumberConfigurationEntity, attribute_name="start_up_current_level"):
+    """Representation of a ZHA default start up current level number entity."""
