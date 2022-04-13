@@ -76,8 +76,8 @@ class ProbeEndpoint:
     def discover_entities(self, channel_pool: ChannelPool) -> None:
         """Process an endpoint on a zigpy device."""
         self.discover_by_device_type(channel_pool)
-        self.discover_multi_entities(channel_pool)
         self.discover_by_cluster_id(channel_pool)
+        self.discover_multi_entities(channel_pool)
         zha_regs.ZHA_ENTITIES.clean_up()
 
     @callback
@@ -183,7 +183,7 @@ class ProbeEndpoint:
         ep_profile_id = channel_pool.endpoint.profile_id
         ep_device_type = channel_pool.endpoint.device_type
         cmpt_by_dev_type = zha_regs.DEVICE_CLASS[ep_profile_id].get(ep_device_type)
-        remaining_channels = channel_pool.unclaimed_channels()
+        remaining_channels = list(channel_pool.all_channels.values())
 
         matches, claimed = zha_regs.ZHA_ENTITIES.get_multi_entity(
             channel_pool.manufacturer, channel_pool.model, remaining_channels
