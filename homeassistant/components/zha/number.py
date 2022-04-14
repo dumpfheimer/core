@@ -1,26 +1,32 @@
 """Support for ZHA AnalogOutput cluster."""
+from __future__ import annotations
+
 import functools
 import logging
 
-from homeassistant.components.number import NumberEntity
+from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .core import discovery
 from .core.const import (
     CHANNEL_ANALOG_OUTPUT,
+    CHANNEL_LEVEL,
     DATA_ZHA,
     SIGNAL_ADD_ENTITIES,
     SIGNAL_ATTR_UPDATED,
 )
 from .core.registries import ZHA_ENTITIES
+from .core.typing import ChannelType, ZhaDeviceType
 from .entity import ZhaEntity
 
 _LOGGER = logging.getLogger(__name__)
 
+MULTI_MATCH = functools.partial(ZHA_ENTITIES.multipass_match, Platform.NUMBER)
 STRICT_MATCH = functools.partial(ZHA_ENTITIES.strict_match, Platform.NUMBER)
 
 
@@ -343,3 +349,74 @@ class ZhaNumber(ZhaEntity, NumberEntity):
                 "present_value", from_cache=False
             )
             _LOGGER.debug("read value=%s", value)
+
+
+class ZCLNumberEntity(ZhaEntity, NumberEntity):
+    """Representation of a ZHA ZCL enum select entity."""
+
+    _attr_name: str
+    _attr_entity_category = EntityCategory.CONFIG
+
+    @classmethod
+    def create_entity(
+        cls,
+        unique_id: str,
+        zha_device: ZhaDeviceType,
+        channels: list[ChannelType],
+        **kwargs,
+    ) -> ZhaEntity | None:
+        """Entity Factory.
+
+        Return entity if it is a supported configuration, otherwise return None
+        """
+        channel = channels[0]
+        if cls._attr_name in channel.cluster.unsupported_attributes:
+            return None
+
+        return cls(unique_id, zha_device, channels, **kwargs)
+
+    def __init__(
+        self,
+        unique_id: str,
+        zha_device: ZhaDeviceType,
+        channels: list[ChannelType],
+        **kwargs,
+    ) -> None:
+        """Init this select entity."""
+        self._channel: ChannelType = channels[0]
+        super().__init__(unique_id, zha_device, channels, **kwargs)
+        self._attr_step = 1
+        self._attr_mode = NumberMode.AUTO
+
+        zcl_def = self._channel.cluster.attributes_by_name[self._attr_name]
+
+        if zcl_def.type._signed:
+            self._attr_min_value = - (1 << (zcl_def.type._bits - 1))
+        else:
+            self._attr_min_value = 0
+
+        if zcl_def.type._signed:
+            self._attr_max_value = (1 << (zcl_def.type._bits - 1)) - 1
+        else:
+            self._attr_max_value = (1 << zcl_def.type._bits) - 1
+
+    @property
+    def value(self) -> float | None:
+        """Return the entity value to represent the entity state."""
+        return self._channel.cluster.get(self._attr_name)
+
+    async def async_set_value(self, value: float) -> None:
+        """Change the value"""
+        await self._channel.cluster.write_attributes(
+            {self._attr_name: value}
+        )
+        self.async_write_ha_state()
+
+
+@MULTI_MATCH(channel_names=CHANNEL_LEVEL)
+class ZHAStartupOnOffSelectEntity(
+    ZCLNumberEntity, id_suffix="StartUpCurrentLevel"
+):
+    """Representation of a ZHA startup onoff select entity."""
+
+    _attr_name = "start_up_current_level"

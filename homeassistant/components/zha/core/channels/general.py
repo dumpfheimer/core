@@ -221,6 +221,9 @@ class LevelControlChannel(ZigbeeChannel):
 
     CURRENT_LEVEL = 0
     REPORT_CONFIG = ({"attr": "current_level", "config": REPORT_CONFIG_ASAP},)
+    ZCL_INIT_ATTRS = {
+        "start_up_current_level": True,
+    }
 
     @property
     def current_level(self) -> int | None:
