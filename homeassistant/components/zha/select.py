@@ -4,6 +4,9 @@ from __future__ import annotations
 from enum import Enum
 import functools
 
+from zhaquirks.xiaomi.aqara.opple_switch import OppleOperationMode, OppleSwitchMode, OppleSwitchType
+
+from zigpy import types as t
 from zigpy.zcl.clusters.general import OnOff
 from zigpy.zcl.clusters.security import IasWd
 
@@ -176,7 +179,19 @@ class ZCLEnumSelectEntity(ZhaEntity, SelectEntity):
         **kwargs,
     ) -> None:
         """Init this select entity."""
-        self._attr_options = [entry.name.replace("_", " ") for entry in self._enum]
+        try:
+            self._attr_options = [entry.name.replace("_", " ") for entry in self._enum]
+        except TypeError:
+            values = {}
+            attrs = vars(self._enum)
+            for attr in attrs:
+                if not attr.startswith("_"):
+                    val = attrs[attr]
+                    t = type(val)
+                    if issubclass(t, int):
+                        values[attr] = val
+            self._enum = Enum(self._enum.__name__, values)
+            self._attr_options = [entry.name.replace("_", " ") for entry in self._enum]
         self._channel: ChannelType = channels[0]
         super().__init__(unique_id, zha_device, channels, **kwargs)
 
@@ -192,7 +207,7 @@ class ZCLEnumSelectEntity(ZhaEntity, SelectEntity):
     async def async_select_option(self, option: str | int) -> None:
         """Change the selected option."""
         await self._channel.cluster.write_attributes(
-            {self._select_attr: self._enum[option.replace(" ", "_")]}
+            {self._select_attr: self._enum[option.replace(" ", "_")].value}
         )
         self.async_write_ha_state()
 
@@ -205,3 +220,33 @@ class ZHAStartupOnOffSelectEntity(
 
     _select_attr = "start_up_on_off"
     _enum: Enum = OnOff.StartUpOnOff
+
+
+@CONFIG_DIAGNOSTIC_MATCH(manufacturers="LUMI", generic_ids="channel_0xfcc0")
+class ZHALumiOppleSwitchModeCluster(
+    ZCLEnumSelectEntity, id_suffix="OppleSwitchMode"
+):
+    """Representation of a ZHA startup onoff select entity."""
+
+    _select_attr = "switch_mode"
+    _enum: Enum = OppleSwitchMode
+
+
+@CONFIG_DIAGNOSTIC_MATCH(manufacturers="LUMI", generic_ids="channel_0xfcc0")
+class ZHALumiOppleSwitchTypeCluster(
+    ZCLEnumSelectEntity, id_suffix="OppleSwitchType"
+):
+    """Representation of a ZHA startup onoff select entity."""
+
+    _select_attr = "switch_type"
+    _enum: Enum = OppleSwitchType
+
+
+@CONFIG_DIAGNOSTIC_MATCH(manufacturers="LUMI", generic_ids="channel_0xfcc0")
+class ZHALumiOppleOperationModeCluster(
+    ZCLEnumSelectEntity, id_suffix="OppleOperationMode"
+):
+    """Representation of a ZHA startup onoff select entity."""
+
+    _select_attr = "operation_mode"
+    _enum: Enum = OppleOperationMode
