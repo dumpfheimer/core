@@ -26,7 +26,9 @@ from .entity import ZhaEntity
 
 _LOGGER = logging.getLogger(__name__)
 
-MULTI_MATCH = functools.partial(ZHA_ENTITIES.multipass_match, Platform.NUMBER)
+CONFIG_DIAGNOSTIC_MATCH = functools.partial(
+    ZHA_ENTITIES.config_diagnostic_match, Platform.NUMBER
+)
 STRICT_MATCH = functools.partial(ZHA_ENTITIES.strict_match, Platform.NUMBER)
 
 
@@ -413,7 +415,7 @@ class ZCLNumberEntity(ZhaEntity, NumberEntity):
         self.async_write_ha_state()
 
 
-@MULTI_MATCH(channel_names=CHANNEL_LEVEL)
+@CONFIG_DIAGNOSTIC_MATCH(channel_names=CHANNEL_LEVEL)
 class ZHAStartupOnOffSelectEntity(
     ZCLNumberEntity, id_suffix="StartUpCurrentLevel"
 ):
