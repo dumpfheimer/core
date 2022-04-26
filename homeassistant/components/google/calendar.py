@@ -132,6 +132,13 @@ class GoogleCalendarEntity(CalendarEntity):
     def offset_reached(self) -> bool:
         """Return whether or not the event offset was reached."""
         if self._event and self._offset_value:
+            return is_offset_reached(get_date(self._event["start"]), self._offset_value)
+        return False
+
+    @property
+    def offset_reached(self) -> bool:
+        """Return whether or not the event offset was reached."""
+        if self._event and self._offset_value:
             return is_offset_reached(
                 self._event.start_datetime_local, self._offset_value
             )
@@ -191,33 +198,10 @@ class GoogleCalendarEntity(CalendarEntity):
 
         # Pick the first visible event and apply offset calculations.
         valid_items = filter(self._event_filter, items)
-        event = copy.deepcopy(next(valid_items, None))
-        if event:
-            (summary, offset) = extract_offset(event.get("summary", ""), self._offset)
-            event["summary"] = summary
-            self._event = _get_calendar_event(event)
+        self._event = copy.deepcopy(next(valid_items, None))
+        if self._event:
+            (summary, offset) = extract_offset(
+                self._event.get("summary", ""), self._offset
+            )
+            self._event["summary"] = summary
             self._offset_value = offset
-        else:
-            self._event = None
-
-
-def _get_date_or_datetime(date_dict: dict[str, str]) -> datetime | date:
-    """Convert a google calendar API response to a datetime or date object."""
-    if "date" in date_dict:
-        parsed_date = dt.parse_date(date_dict["date"])
-        assert parsed_date
-        return parsed_date
-    parsed_datetime = dt.parse_datetime(date_dict["dateTime"])
-    assert parsed_datetime
-    return parsed_datetime
-
-
-def _get_calendar_event(event: dict[str, Any]) -> CalendarEvent:
-    """Return a CalendarEvent from an API event."""
-    return CalendarEvent(
-        summary=event["summary"],
-        start=_get_date_or_datetime(event["start"]),
-        end=_get_date_or_datetime(event["end"]),
-        description=event.get("description"),
-        location=event.get("location"),
-    )

@@ -358,7 +358,7 @@ async def async_wait_for_elk_to_sync(
             login_event.set()
             sync_event.set()
 
-    def sync_complete() -> None:
+    def sync_complete():
         sync_event.set()
 
     elk.add_handler("login", login_status)
