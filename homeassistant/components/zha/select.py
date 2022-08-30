@@ -285,3 +285,72 @@ class AqaraCurtainMode(ZCLEnumSelectEntity, id_suffix="window_covering_mode"):
 
     _select_attr = "window_covering_mode"
     _enum = AqaraE1ReverseDirection
+
+
+class OppleOperationMode(types.uint8_t, Enum):
+    """Opple operation_mode enum."""
+
+    Decoupled = 0x00
+    Coupled = 0x01
+
+
+class OppleSwitchMode(types.uint8_t, Enum):
+    """Opple switch_mode enum."""
+
+    Fast = 0x01
+    Multi = 0x02
+
+
+class OppleSwitchType(types.uint8_t, Enum):
+    """Opple switch_type enum."""
+
+    Toggle = 0x01
+    Momentary = 0x02
+
+
+class OppleIndicatorLight(types.uint8_t, Enum):
+    """Opple indicator light enum."""
+
+    Normal = 0x00
+    Reverse = 0x01
+
+
+@CONFIG_DIAGNOSTIC_MATCH(manufacturers="LUMI", models={"lumi.switch.n2aeu1"}, generic_ids="channel_0xfcc0")
+class ZHALumiOppleSwitchModeCluster(
+    ZCLEnumSelectEntity, id_suffix="OppleSwitchMode"
+):
+    """Representation of a ZHA Xiaomi Opple switch_mode select entity."""
+
+    _select_attr = "switch_mode"
+    _enum: Enum = OppleSwitchMode
+
+
+@CONFIG_DIAGNOSTIC_MATCH(manufacturers="LUMI", models={"lumi.switch.n2aeu1"}, generic_ids="channel_0xfcc0")
+class ZHALumiOppleSwitchTypeCluster(
+    ZCLEnumSelectEntity, id_suffix="OppleSwitchType"
+):
+    """Representation of a ZHA Xiaomi Opple switch_type select entity."""
+
+    _select_attr = "switch_type"
+    _enum: Enum = OppleSwitchType
+
+
+@CONFIG_DIAGNOSTIC_MATCH(manufacturers="LUMI", models={"lumi.switch.n2aeu1"}, generic_ids="channel_0xfcc0")
+class ZHALumiOppleOperationModeCluster(
+    ZCLEnumSelectEntity, id_suffix="OppleOperationMode"
+):
+    """Representation of a ZHA Xiaomi Opple operation_mode select entity."""
+
+    _select_attr = "operation_mode"
+    _enum: Enum = OppleOperationMode
+
+
+@CONFIG_DIAGNOSTIC_MATCH(manufacturers="LUMI", models={"lumi.switch.n2aeu1"}, generic_ids="channel_0xfcc0")
+class ZHALumiOppleIndicatorLightCluster(
+    ZCLEnumSelectEntity, id_suffix="OppleIndicatorLight"
+):
+    """Representation of a ZHA Xiaomi Opple reverse_indicator_light select entity."""
+
+    _select_attr = "reverse_indicator_light"
+    _enum: Enum = OppleIndicatorLight
+
