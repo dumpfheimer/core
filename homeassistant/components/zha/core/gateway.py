@@ -237,9 +237,16 @@ class ZHAGateway:
         async def fetch_updated_state() -> None:
             """Fetch updated state for mains powered devices."""
             _LOGGER.debug("Fetching current state for mains powered devices")
+
+            semaphore = asyncio.Semaphore(8)
+
+            async def sem_task(task):
+                async with semaphore:
+                    return await task
+
             await asyncio.gather(
                 *(
-                    dev.async_initialize(from_cache=False)
+                    sem_task(dev.async_initialize(from_cache=False))
                     for dev in self.devices.values()
                     if dev.is_mains_powered
                 )
