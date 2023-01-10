@@ -73,7 +73,10 @@ def _remove_duplicates(options: list[str], name: str | None) -> list[str]:
     # Reject YAML configured input_select with duplicates from 2022.6
     if len(unique_options) != len(options):
         _LOGGER.warning(
-            "Input select '%s' with options %s had duplicated options, the duplicates have been removed",
+            (
+                "Input select '%s' with options %s had duplicated options, the"
+                " duplicates have been removed"
+            ),
             name or "<unnamed>",
             options,
         )
@@ -132,7 +135,7 @@ class InputSelectStore(Store):
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up an input select."""
-    component = EntityComponent(_LOGGER, DOMAIN, hass)
+    component = EntityComponent[InputSelect](_LOGGER, DOMAIN, hass)
 
     # Process integration platforms right away since
     # we will create entities before firing EVENT_COMPONENT_LOADED
