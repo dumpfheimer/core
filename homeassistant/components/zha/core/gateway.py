@@ -297,6 +297,10 @@ class ZHAGateway:
             },
         )
 
+    async def change_channel(self, channel: int) -> None:
+        """Change the channel of the coordinator"""
+        await self.application_controller.change_channel(channel)
+
     def device_initialized(self, device: zigpy.device.Device) -> None:
         """Handle device joined and basic information discovered."""
         self._hass.async_create_task(self.async_device_initialized(device))

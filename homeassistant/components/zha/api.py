@@ -83,6 +83,7 @@ ID = "id"
 RESPONSE = "response"
 DEVICE_INFO = "device_info"
 
+ATTR_CHANNEL = "channel"
 ATTR_DURATION = "duration"
 ATTR_GROUP = "group"
 ATTR_IEEE_ADDRESS = "ieee_address"
@@ -366,6 +367,28 @@ async def websocket_get_groups(
     zha_gateway: ZHAGateway = hass.data[DATA_ZHA][DATA_ZHA_GATEWAY]
     groups = [group.group_info for group in zha_gateway.groups.values()]
     connection.send_result(msg[ID], groups)
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required(TYPE): "zha/channel_change",
+        vol.Required(ATTR_CHANNEL): cv.positive_int,
+    }
+)
+@websocket_api.async_response
+async def websocket_change_channel(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Get ZHA devices."""
+    zha_gateway: ZHAGateway = hass.data[DATA_ZHA][DATA_ZHA_GATEWAY]
+    channel: int = msg[ATTR_CHANNEL]
+
+    try:
+        await zha_gateway.change_channel(channel)
+        connection.send_result(msg[ID], {"success": True})
+    except Exception as e:
+        connection.send_result(msg[ID], {"success": False, "error": str(e)})
 
 
 @websocket_api.require_admin
@@ -1319,6 +1342,7 @@ def async_load_api(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, websocket_get_devices)
     websocket_api.async_register_command(hass, websocket_get_groupable_devices)
     websocket_api.async_register_command(hass, websocket_get_groups)
+    websocket_api.async_register_command(hass, websocket_change_channel)
     websocket_api.async_register_command(hass, websocket_get_device)
     websocket_api.async_register_command(hass, websocket_get_group)
     websocket_api.async_register_command(hass, websocket_add_group)
