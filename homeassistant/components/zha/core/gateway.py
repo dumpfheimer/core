@@ -87,6 +87,7 @@ from .const import (
 )
 from .device import DeviceStatus, ZHADevice
 from .group import GroupMember, ZHAGroup
+from .helpers import rate_limited_background_request
 from .registries import GROUP_ENTITY_DOMAINS
 
 if TYPE_CHECKING:
@@ -277,15 +278,11 @@ class ZHAGateway:
             """Fetch updated state for mains powered devices."""
             _LOGGER.debug("Fetching current state for mains powered devices")
 
-            semaphore = asyncio.Semaphore(8)
-
-            async def sem_task(task):
-                async with semaphore:
-                    return await task
-
             await asyncio.gather(
                 *(
-                    sem_task(dev.async_initialize(from_cache=False))
+                    rate_limited_background_request(
+                        dev.async_initialize(from_cache=False)
+                    )
                     for dev in self.devices.values()
                     if dev.is_mains_powered
                 )

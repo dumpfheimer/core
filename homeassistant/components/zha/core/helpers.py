@@ -384,6 +384,19 @@ def convert_install_code(value: str) -> bytes:
     return code
 
 
+background_task_semaphore = asyncio.Semaphore(8)
+
+
+async def rate_limited_background_request(task):
+    """Rate limit background tasks to not overwhelm the network with sensor updates or device initialization requests.
+
+    this function uses a semaphore to limit the number of concurrent requests.
+    """
+
+    async with background_task_semaphore:
+        return await task
+
+
 QR_CODES = (
     # Consciot
     r"^([\da-fA-F]{16})\|([\da-fA-F]{36})$",

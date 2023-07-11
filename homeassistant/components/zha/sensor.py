@@ -63,6 +63,7 @@ from .core.const import (
     SIGNAL_ADD_ENTITIES,
     SIGNAL_ATTR_UPDATED,
 )
+from .core.helpers import rate_limited_background_request
 from .core.registries import SMARTTHINGS_HUMIDITY_CLUSTER, ZHA_ENTITIES
 from .entity import ZhaEntity
 
@@ -551,7 +552,9 @@ class PolledSmartEnergySummation(SmartEnergySummation):
         """Retrieve latest state."""
         if not self.available:
             return
-        await self._cluster_handler.async_force_update()
+        await rate_limited_background_request(
+            self._cluster_handler.async_force_update()
+        )
 
 
 @MULTI_MATCH(
