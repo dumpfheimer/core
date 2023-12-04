@@ -591,3 +591,42 @@ class AqaraBuzzerManualAlarm(ZHASwitchConfigurationEntity):
     _attribute_name = "buzzer_manual_alarm"
     _attr_translation_key = "buzzer_manual_alarm"
     _attr_icon: str = "mdi:bullhorn"
+
+
+@CONFIG_DIAGNOSTIC_MATCH(
+    cluster_handler_names="opple_cluster", quirk_ids="zhaquirks.xiaomi.aqara.opple_switch.XiaomiOpple2ButtonSwitchFace1"
+)
+class XiaomiOpplePowerOutageMemory(
+    ZHASwitchConfigurationEntity
+):
+    """Representation of a power outage memory configuration entity for Xiaomi Opple switches."""
+
+    _unique_id_suffix = "power_outage_memory"
+    _attribute_name = "power_outage_memory"
+    _attr_translation_key: str = "power_outage_memory"
+
+
+@CONFIG_DIAGNOSTIC_MATCH(
+    cluster_handler_names="opple_cluster", quirk_ids="zhaquirks.xiaomi.aqara.opple_switch.XiaomiOpple2ButtonSwitchFace1"
+)
+class XiaomiOppleAutoOff(
+    ZHASwitchConfigurationEntity
+):
+    """Representation of a auto off configuration entity for Xiaomi Opple switches."""
+
+    _unique_id_suffix = "auto_off"
+    _attribute_name = "auto_off"
+    _attr_translation_key: str = "auto_off"
+
+
+@CONFIG_DIAGNOSTIC_MATCH(
+    cluster_handler_names="opple_cluster", quirk_ids="zhaquirks.xiaomi.aqara.opple_switch.XiaomiOpple2ButtonSwitchFace1"
+)
+class XiaomiOppleDoNotDisturb(
+    ZHASwitchConfigurationEntity
+):
+    """Representation of a do not disturb configuration entity for Xiaomi Opple switches."""
+
+    _unique_id_suffix = "do_not_disturb"
+    _attribute_name = "do_not_disturb"
+    _attr_translation_key: str = "do_not_disturb"

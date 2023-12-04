@@ -590,3 +590,83 @@ class AqaraThermostatPreset(ZCLEnumSelectEntity):
     _attribute_name = "preset"
     _enum = AqaraThermostatPresetMode
     _attr_translation_key: str = "preset"
+
+
+class OppleSwitchMode(types.enum8):
+    """Opple switch_mode enum."""
+
+    Fast = 0x01
+    Multi = 0x02
+
+
+@CONFIG_DIAGNOSTIC_MATCH(
+    cluster_handler_names="opple_cluster", quirk_ids="zhaquirks.xiaomi.aqara.opple_switch.XiaomiOpple2ButtonSwitchFace1"
+)
+class XiaomiOppleSwitchMode(
+    ZCLEnumSelectEntity
+):
+    """Representation of a Xiaomi Opple switch mode configuration entity."""
+
+    _unique_id_suffix = "switch_mode"
+    _attribute_name = "switch_mode"
+    _enum = OppleSwitchMode
+    _attr_translation_key: str = "switch_mode"
+
+
+class OppleSwitchType(types.enum8):
+    """Opple switch_type enum."""
+
+    Toggle = 0x01
+    Momentary = 0x02
+
+@CONFIG_DIAGNOSTIC_MATCH(
+    cluster_handler_names="opple_cluster", quirk_ids="zhaquirks.xiaomi.aqara.opple_switch.XiaomiOpple2ButtonSwitchFace1"
+)
+class XiaomiOppleSwitchType(
+    ZCLEnumSelectEntity
+):
+    """Representation of a Xiaomi Opple switch type configuration entity."""
+
+    _unique_id_suffix = "switch_type"
+    _attribute_name = "switch_type"
+    _enum: Enum = OppleSwitchType
+    _attr_translation_key: str = "switch_type"
+
+class OppleOperationMode(types.enum8):
+    """Opple operation_mode enum."""
+
+    Decoupled = 0x00
+    Coupled = 0x01
+
+@CONFIG_DIAGNOSTIC_MATCH(
+    cluster_handler_names="opple_cluster", quirk_ids="zhaquirks.xiaomi.aqara.opple_switch.XiaomiOpple2ButtonSwitchFace1"
+)
+class XiaomiOppleOperationMode(
+    ZCLEnumSelectEntity
+):
+    """Representation of a Xiaomi Opple operation mode configuration entity."""
+
+    _unique_id_suffix = "operation_mode"
+    _attribute_name = "operation_mode"
+    _enum: Enum = OppleOperationMode
+    _attr_translation_key: str = "operation_mode"
+
+class OppleIndicatorLight(types.enum8):
+    """Opple indicator light enum."""
+
+    Normal = 0x00
+    Reverse = 0x01
+
+
+@CONFIG_DIAGNOSTIC_MATCH(
+    cluster_handler_names="opple_cluster", quirk_ids="zhaquirks.xiaomi.aqara.opple_switch.XiaomiOpple2ButtonSwitchFace1"
+)
+class XiaomiOppleReverseIndicatorLight(
+    ZCLEnumSelectEntity
+):
+    """Representation of a Xiamo Opple reverse indicator light configuration entity."""
+
+    _unique_id_suffix = "reverse_indicator_light"
+    _attribute_name = "reverse_indicator_light"
+    _enum: Enum = OppleIndicatorLight
+    _attr_translation_key: str = "indicator_light"

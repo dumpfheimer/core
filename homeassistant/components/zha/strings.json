@@ -780,6 +780,18 @@
       },
       "preset": {
         "name": "Preset"
+      },
+      "switch_mode": {
+        "name": "Switch mode"
+      },
+      "switch_type": {
+        "name": "Switch type"
+      },
+      "operation_mode": {
+        "name": "Operation mode"
+      },
+      "indicator_light": {
+        "name": "Indicator light"
       }
     },
     "sensor": {
@@ -934,6 +946,12 @@
       },
       "buzzer_manual_alarm": {
         "name": "Buzzer manual alarm"
+      },
+      "auto_off": {
+        "name": "Auto off"
+      },
+      "do_not_disturb": {
+        "name": "Do not disturb"
       }
     }
   }
