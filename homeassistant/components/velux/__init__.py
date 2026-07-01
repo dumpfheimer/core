@@ -2,18 +2,25 @@
 
 from pyvlx import PyVLX, PyVLXException
 
+from homeassistant.components.cover import (
+    ATTR_POSITION,
+    CoverEntityFeature,
+)
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     CONF_HOST,
     CONF_MAC,
     CONF_PASSWORD,
     EVENT_HOMEASSISTANT_STOP,
+    SERVICE_CLOSE_COVER,
+    SERVICE_OPEN_COVER,
+    SERVICE_SET_COVER_POSITION,
 )
 from homeassistant.core import Event, HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv, device_registry as dr
 
-from .const import DOMAIN, LOGGER, PLATFORMS, PYVLX_FROM_CONFIG_FLOW
+from .const import ATTR_VELOCITY, DOMAIN, LOGGER, PLATFORMS, PYVLX_FROM_CONFIG_FLOW
 
 type VeluxConfigEntry = ConfigEntry[PyVLX]
 

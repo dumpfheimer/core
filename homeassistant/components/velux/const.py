@@ -7,6 +7,7 @@ from pyvlx import PyVLX
 from homeassistant.const import Platform
 from homeassistant.util.hass_dict import HassKey
 
+ATTR_VELOCITY = "velocity"
 DOMAIN = "velux"
 PLATFORMS = [
     Platform.BINARY_SENSOR,

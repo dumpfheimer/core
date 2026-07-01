@@ -1,7 +1,9 @@
 """Support for Velux covers."""
 
 from enum import StrEnum
+import inspect
 from typing import Any
+import voluptuous as vol
 
 from pyvlx.opening_device import (
     Awning,
@@ -22,10 +24,17 @@ from homeassistant.components.cover import (
     CoverEntity,
     CoverEntityFeature,
 )
+from homeassistant.const import (
+    SERVICE_CLOSE_COVER,
+    SERVICE_OPEN_COVER,
+    SERVICE_SET_COVER_POSITION,
+)
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_platform
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import VeluxConfigEntry
+from .const import ATTR_VELOCITY
 from .entity import VeluxEntity, wrap_pyvlx_call_exceptions
 
 PARALLEL_UPDATES = 1
@@ -64,6 +73,37 @@ async def async_setup_entry(
             entities.append(VeluxCover(node, config_entry.entry_id))
 
     async_add_entities(entities)
+
+    platform = entity_platform.async_get_current_platform()
+
+    platform.async_register_entity_service(
+        SERVICE_OPEN_COVER,
+        {
+            vol.Optional(ATTR_VELOCITY): vol.All(vol.Coerce(int), vol.Range(min=0, max=100))
+        },
+        "async_open_cover"  # Name of the method on your entity class
+    )
+
+    platform.async_register_entity_service(
+        SERVICE_CLOSE_COVER,
+        {
+            vol.Optional(ATTR_VELOCITY): vol.All(vol.Coerce(int), vol.Range(min=0, max=100))
+        },
+        "async_close_cover"  # Name of the method on your entity class
+    )
+
+    platform.async_register_entity_service(
+        SERVICE_SET_COVER_POSITION,
+        {
+            vol.Required(ATTR_POSITION): vol.All(
+                vol.Coerce(int), vol.Range(min=0, max=100)
+            ),
+            vol.Optional(ATTR_VELOCITY): vol.All(
+                vol.Coerce(int), vol.Range(min=0, max=100)
+            ),
+        },
+        "async_set_cover_position"  # Name of the method on your entity class
+    )
 
 
 class VeluxCover(VeluxEntity, CoverEntity):
@@ -121,21 +161,38 @@ class VeluxCover(VeluxEntity, CoverEntity):
     @wrap_pyvlx_call_exceptions
     async def async_close_cover(self, **kwargs: Any) -> None:
         """Close the cover."""
-        await self.node.close(wait_for_completion=False)
+        close_args: dict[str, Any] = {"wait_for_completion": False}
+        if (
+            "velocity" in kwargs
+            and "velocity" in inspect.getfullargspec(self.node.close).args
+        ):
+            close_args["velocity"] = kwargs["velocity"]
+
+        await self.node.close(**close_args)
 
     @wrap_pyvlx_call_exceptions
     async def async_open_cover(self, **kwargs: Any) -> None:
         """Open the cover."""
-        await self.node.open(wait_for_completion=False)
+        open_args: dict[str, Any] = {"wait_for_completion": False}
+        if (
+            "velocity" in kwargs
+            and "velocity" in inspect.getfullargspec(self.node.open).args
+        ):
+            open_args["velocity"] = kwargs["velocity"]
+        await self.node.open(**open_args)
 
     @wrap_pyvlx_call_exceptions
     async def async_set_cover_position(self, **kwargs: Any) -> None:
         """Move the cover to a specific position."""
-        position_percent = 100 - kwargs[ATTR_POSITION]
-
-        await self.node.set_position(
-            Position(position_percent=position_percent), wait_for_completion=False
-        )
+        position_percent: int = 100 - kwargs[ATTR_POSITION]
+        position: Position = Position(position_percent=position_percent)
+        set_pos_args: dict[str, Any] = {"wait_for_completion": False}
+        if (
+                "velocity" in kwargs
+                and "velocity" in inspect.getfullargspec(self.node.set_position).args
+        ):
+            set_pos_args["velocity"] = kwargs["velocity"]
+        await self.node.set_position(position, **set_pos_args)
 
     @wrap_pyvlx_call_exceptions
     async def async_stop_cover(self, **kwargs: Any) -> None:
@@ -197,23 +254,43 @@ class VeluxDualRollerShutter(VeluxCover):
     @wrap_pyvlx_call_exceptions
     async def async_close_cover(self, **kwargs: Any) -> None:
         """Close the cover."""
-        await self.node.close(curtain=self.part, wait_for_completion=False)
+        close_args: dict[str, Any] = {"wait_for_completion": False}
+        if (
+            "velocity" in kwargs
+            and "velocity" in inspect.getfullargspec(self.node.close).args
+        ):
+            close_args["velocity"] = kwargs["velocity"]
+        if self.subtype is not None:
+            close_args["curtain"] = self.subtype
+        await self.node.close(**close_args)
 
     @wrap_pyvlx_call_exceptions
     async def async_open_cover(self, **kwargs: Any) -> None:
         """Open the cover."""
-        await self.node.open(curtain=self.part, wait_for_completion=False)
+        open_args: dict[str, Any] = {"wait_for_completion": False}
+        if (
+            "velocity" in kwargs
+            and "velocity" in inspect.getfullargspec(self.node.open).args
+        ):
+            open_args["velocity"] = kwargs["velocity"]
+        if self.subtype is not None:
+            open_args["curtain"] = self.subtype
+        await self.node.open(**open_args)
 
     @wrap_pyvlx_call_exceptions
     async def async_set_cover_position(self, **kwargs: Any) -> None:
         """Move the cover to a specific position."""
-        position_percent = 100 - kwargs[ATTR_POSITION]
-
-        await self.node.set_position(
-            Position(position_percent=position_percent),
-            curtain=self.part,
-            wait_for_completion=False,
-        )
+        position_percent: int = 100 - kwargs[ATTR_POSITION]
+        position: Position = Position(position_percent=position_percent)
+        set_pos_args: dict[str, Any] = {"wait_for_completion": False}
+        if (
+            "velocity" in kwargs
+            and "velocity" in inspect.getfullargspec(self.node.set_position).args
+        ):
+            set_pos_args["velocity"] = kwargs["velocity"]
+        if self.subtype is not None:
+            set_pos_args["curtain"] = self.subtype
+        await self.node.set_position(position, **set_pos_args)
 
 
 class VeluxBlind(VeluxCover):
