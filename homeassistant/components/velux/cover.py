@@ -2,7 +2,8 @@
 
 from enum import StrEnum
 import inspect
-from typing import Any
+from typing import Any, override
+
 import voluptuous as vol
 
 from pyvlx.opening_device import (
@@ -46,7 +47,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up cover(s) for Velux platform."""
-    pyvlx = config_entry.runtime_data
+    pyvlx = config_entry.runtime_data.pyvlx
 
     entities: list[VeluxCover] = []
     for node in pyvlx.nodes:
@@ -135,6 +136,7 @@ class VeluxCover(VeluxEntity, CoverEntity):
                 self._attr_device_class = CoverDeviceClass.SHUTTER
 
     @property
+    @override
     def current_cover_position(self) -> int | None:
         """Return the current position of the cover."""
         if not self.node.position.known:
@@ -142,6 +144,7 @@ class VeluxCover(VeluxEntity, CoverEntity):
         return 100 - self.node.position.position_percent
 
     @property
+    @override
     def is_closed(self) -> bool | None:
         """Return if the cover is closed."""
         if not self.node.position.known:
@@ -149,16 +152,19 @@ class VeluxCover(VeluxEntity, CoverEntity):
         return self.node.position.closed
 
     @property
+    @override
     def is_opening(self) -> bool:
         """Return if the cover is opening or not."""
         return self.node.is_opening
 
     @property
+    @override
     def is_closing(self) -> bool:
         """Return if the cover is closing or not."""
         return self.node.is_closing
 
     @wrap_pyvlx_call_exceptions
+    @override
     async def async_close_cover(self, **kwargs: Any) -> None:
         """Close the cover."""
         close_args: dict[str, Any] = {"wait_for_completion": False}
@@ -171,6 +177,7 @@ class VeluxCover(VeluxEntity, CoverEntity):
         await self.node.close(**close_args)
 
     @wrap_pyvlx_call_exceptions
+    @override
     async def async_open_cover(self, **kwargs: Any) -> None:
         """Open the cover."""
         open_args: dict[str, Any] = {"wait_for_completion": False}
@@ -182,6 +189,7 @@ class VeluxCover(VeluxEntity, CoverEntity):
         await self.node.open(**open_args)
 
     @wrap_pyvlx_call_exceptions
+    @override
     async def async_set_cover_position(self, **kwargs: Any) -> None:
         """Move the cover to a specific position."""
         position_percent: int = 100 - kwargs[ATTR_POSITION]
@@ -195,6 +203,7 @@ class VeluxCover(VeluxEntity, CoverEntity):
         await self.node.set_position(position, **set_pos_args)
 
     @wrap_pyvlx_call_exceptions
+    @override
     async def async_stop_cover(self, **kwargs: Any) -> None:
         """Stop the cover."""
         await self.node.stop(wait_for_completion=False)
@@ -236,6 +245,7 @@ class VeluxDualRollerShutter(VeluxCover):
         return self.node.position
 
     @property
+    @override
     def current_cover_position(self) -> int | None:
         """Return the current position of the cover."""
         position = self._part_position
@@ -244,6 +254,7 @@ class VeluxDualRollerShutter(VeluxCover):
         return 100 - position.position_percent
 
     @property
+    @override
     def is_closed(self) -> bool | None:
         """Return if the cover is closed."""
         position = self._part_position
@@ -252,6 +263,7 @@ class VeluxDualRollerShutter(VeluxCover):
         return position.closed
 
     @wrap_pyvlx_call_exceptions
+    @override
     async def async_close_cover(self, **kwargs: Any) -> None:
         """Close the cover."""
         close_args: dict[str, Any] = {"wait_for_completion": False}
@@ -265,6 +277,7 @@ class VeluxDualRollerShutter(VeluxCover):
         await self.node.close(**close_args)
 
     @wrap_pyvlx_call_exceptions
+    @override
     async def async_open_cover(self, **kwargs: Any) -> None:
         """Open the cover."""
         open_args: dict[str, Any] = {"wait_for_completion": False}
@@ -278,6 +291,7 @@ class VeluxDualRollerShutter(VeluxCover):
         await self.node.open(**open_args)
 
     @wrap_pyvlx_call_exceptions
+    @override
     async def async_set_cover_position(self, **kwargs: Any) -> None:
         """Move the cover to a specific position."""
         position_percent: int = 100 - kwargs[ATTR_POSITION]
@@ -311,6 +325,7 @@ class VeluxBlind(VeluxCover):
         )
 
     @property
+    @override
     def current_cover_tilt_position(self) -> int | None:
         """Return the current tilt position of the cover."""
         if not self.node.orientation.known:
@@ -318,21 +333,25 @@ class VeluxBlind(VeluxCover):
         return 100 - self.node.orientation.position_percent
 
     @wrap_pyvlx_call_exceptions
+    @override
     async def async_close_cover_tilt(self, **kwargs: Any) -> None:
         """Close cover tilt."""
         await self.node.close_orientation(wait_for_completion=False)
 
     @wrap_pyvlx_call_exceptions
+    @override
     async def async_open_cover_tilt(self, **kwargs: Any) -> None:
         """Open cover tilt."""
         await self.node.open_orientation(wait_for_completion=False)
 
     @wrap_pyvlx_call_exceptions
+    @override
     async def async_stop_cover_tilt(self, **kwargs: Any) -> None:
         """Stop cover tilt."""
         await self.node.stop_orientation(wait_for_completion=False)
 
     @wrap_pyvlx_call_exceptions
+    @override
     async def async_set_cover_tilt_position(self, **kwargs: Any) -> None:
         """Move cover tilt to a specific position."""
         position_percent = 100 - kwargs[ATTR_TILT_POSITION]
