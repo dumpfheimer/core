@@ -3,15 +3,26 @@
 from dataclasses import replace
 from typing import override
 
-from pyvlx import ExteriorHeating, Intensity, OpeningDevice, Position
+from pyvlx import (
+    DualRollerShutter,
+    ExteriorHeating,
+    Intensity,
+    OpeningDevice,
+    Position,
+    PyVLX,
+)
 
-from homeassistant.components.number import NumberEntity, NumberMode, RestoreNumber
-from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfRatio
+from homeassistant.components.number import (
+    NumberEntity,
+    NumberExtraStoredData,
+    NumberMode,
+    RestoreNumber,
+)
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfRatio, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
-from pyvlx.opening_device import DualRollerShutter
 
 from . import VeluxConfigEntry
 from .const import DOMAIN
@@ -39,6 +50,7 @@ async def async_setup_entry(
         for node in pyvlx.nodes
         if isinstance(node, ExteriorHeating)
     ]
+    entities.append(VeluxHeartbeatInterval(config_entry.entry_id, pyvlx))
     for node in pyvlx.nodes:
         if isinstance(node, OpeningDevice):
             coordinator = limitation_coordinators[node.node_id]
@@ -48,12 +60,10 @@ async def async_setup_entry(
                     VeluxClosedPositionLimitNumber(coordinator, config_entry.entry_id),
                 ]
             )
-    async_add_entities(entities)
-    entities: list = []
-    entities.append(VeluxHeartbeatInterval(config_entry.entry_id, config_entry.runtime_data))
-    for node in pyvlx.nodes:
-        if isinstance(node, OpeningDevice) and not isinstance(node, DualRollerShutter):
-            entities.append(VeluxDefaultVelocity(node, config_entry.entry_id))
+            if not isinstance(node, DualRollerShutter):
+                entities.append(
+                    VeluxDefaultVelocity(hass, node, config_entry.entry_id)
+                )
     async_add_entities(entities)
 
 
@@ -94,47 +104,49 @@ class VeluxDefaultVelocity(VeluxEntity, RestoreNumber):
     _attr_native_min_value = 0
     _attr_native_step = 1.0
     _attr_mode = NumberMode.SLIDER
-    _number_option_unit_of_measurement = PERCENTAGE
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_name = "Default Velocity"
 
-    def __init__(self, node: OpeningDevice, config_entry_id: str) -> None:
+    node: OpeningDevice
+
+    def __init__(
+        self, hass: HomeAssistant, node: OpeningDevice, config_entry_id: str
+    ) -> None:
         """Initialize the number."""
-        super().__init__(node, config_entry_id)
-        self.node: OpeningDevice = node
-        self._attr_name = self.node.name + " Default Velocity"
+        super().__init__(hass, node, config_entry_id)
         self._attr_unique_id = f"{self.node.node_id}_default_velocity"
 
     async def async_set_native_value(self, value: float) -> None:
         """Update the current value."""
         self.node.default_velocity = int(value)  # type: ignore[assignment]
-        self._attr_native_value = self.node.default_velocity
+        self._attr_native_value = int(value)
         self.async_write_ha_state()
 
     async def async_added_to_hass(self) -> None:
         """Restore number from last number data."""
-        await super().async_internal_added_to_hass()
+        await super().async_added_to_hass()
 
         value: NumberExtraStoredData | None = await self.async_get_last_number_data()
         if value is not None and value.native_value is not None:
-            try:
-                await self.async_set_native_value(value.native_value)
-            except (TypeError, ValueError):
-                await self.async_set_native_value(self.node.default_velocity)
+            await self.async_set_native_value(value.native_value)
 
 
 class VeluxHeartbeatInterval(RestoreNumber):
     """Representation of a VeluxHeartbeatInterval number."""
 
+    _attr_has_entity_name = True
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_name = "Heartbeat interval (Default=30)"
+    _attr_native_max_value = 600
+    _attr_native_min_value = 30
+    _attr_native_step = 10
+    _attr_mode = NumberMode.SLIDER
+    _attr_native_unit_of_measurement = UnitOfTime.SECONDS
+
     def __init__(self, config_entry_id: str, pyvlx: PyVLX) -> None:
         """Initialize the number entity."""
         self.pyvlx = pyvlx
-        self._attr_entity_category = EntityCategory.CONFIG
-        self._attr_name = "Heartbeat interval (Default=30)"
-        self._attr_native_max_value = 600
-        self._attr_native_min_value = 30
-        self._attr_native_step = 10
-        self._attr_mode = NumberMode.SLIDER
         self._attr_unique_id = f"{config_entry_id}_velux_heartbeat_interval"
-        self._number_option_unit_of_measurement = PERCENTAGE
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"gateway_{config_entry_id}")},
         )
@@ -145,16 +157,13 @@ class VeluxHeartbeatInterval(RestoreNumber):
         self._attr_native_value = self.pyvlx.heartbeat.interval
         self.async_write_ha_state()
 
-    async def async_internal_added_to_hass(self) -> None:
+    async def async_added_to_hass(self) -> None:
         """Restore number from last number data."""
-        await super().async_internal_added_to_hass()
+        await super().async_added_to_hass()
 
         value: NumberExtraStoredData | None = await self.async_get_last_number_data()
         if value is not None and value.native_value is not None:
-            try:
-                await self.async_set_native_value(value.native_value)
-            except (TypeError, ValueError):
-                await self.async_set_native_value(self.pyvlx.heartbeat.interval)
+            await self.async_set_native_value(value.native_value)
 
 
 class VeluxPositionLimitNumber(

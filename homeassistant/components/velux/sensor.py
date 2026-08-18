@@ -1,73 +1,50 @@
 """Support for VELUX sensors."""
-from homeassistant.components.binary_sensor import BinarySensorEntity, BinarySensorDeviceClass
-from homeassistant.components.sensor import SensorEntity
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import callback, HomeAssistant
-from homeassistant.helpers.entity import DeviceInfo, EntityCategory
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from pyvlx import PyVLX
 
+from homeassistant.components.sensor import SensorEntity
+from homeassistant.const import EntityCategory
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
+from . import VeluxConfigEntry
 from .const import DOMAIN
+
+PARALLEL_UPDATES = 1
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant,
+    config_entry: VeluxConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up sensor(s) for Velux platform."""
-    entities = []
-    entities.append(VeluxConnectionCounter(config_entry.entry_id, config_entry.runtime_data))
-    entities.append(VeluxConnectionState(config_entry.entry_id, config_entry.runtime_data))
-    async_add_entities(entities)
+    async_add_entities(
+        [
+            VeluxConnectionCounter(
+                config_entry.entry_id, config_entry.runtime_data.pyvlx
+            )
+        ]
+    )
 
 
 class VeluxConnectionCounter(SensorEntity):
-    """Representation of a Velux number."""
+    """Representation of the gateway connection counter."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Connection Counter"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(self, config_entry_id: str, pyvlx: PyVLX) -> None:
-        """Initialize the cover."""
+        """Initialize the sensor."""
         self.pyvlx: PyVLX = pyvlx
         self._attr_unique_id = f"{config_entry_id}_connection_counter"
-        self._attr_name = "Connection Counter"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"gateway_{config_entry_id}")},
         )
 
     @property
     def native_value(self) -> int:
-        """Return true if connected."""
+        """Return the number of connections since start."""
         return self.pyvlx.connection.connection_counter
-
-
-class VeluxConnectionState(BinarySensorEntity):
-    """Representation of a Velux state."""
-
-    def __init__(self, config_entry_id: str, pyvlx: PyVLX):
-        """Initialize the cover."""
-        self.pyvlx: PyVLX = pyvlx
-        self._attr_unique_id = f"{config_entry_id}_connection_state"
-        self._attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
-        self._attr_name = "Connection State"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"gateway_{config_entry_id}")},
-        )
-
-    @property
-    def is_on(self) -> bool:
-        """Return true if connected."""
-        return self.pyvlx.connection.connected
-
-    @callback
-    async def after_update_callback(self):
-        """Call after device was updated."""
-        self.async_write_ha_state()
-
-    async def async_added_to_hass(self) -> None:
-        """Register callbacks to update hass after device was changed."""
-        self.pyvlx.connection.register_connection_opened_cb(self.after_update_callback)
-        self.pyvlx.connection.register_connection_closed_cb(self.after_update_callback)
-
-    async def async_will_remove_from_hass(self) -> None:
-        """Unregister callbacks to update hass after device was changed."""
-        self.pyvlx.connection.unregister_connection_opened_cb(self.after_update_callback)
-        self.pyvlx.connection.unregister_connection_closed_cb(self.after_update_callback)

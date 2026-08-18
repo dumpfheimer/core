@@ -2,7 +2,7 @@
 
 from typing import Any, override
 
-from pyvlx import OnOffSwitch, OpeningDevice
+from pyvlx import DualRollerShutter, OnOffSwitch, OpeningDevice, PyVLX
 
 from homeassistant.components.switch import SwitchDeviceClass, SwitchEntity
 from homeassistant.const import EntityCategory
@@ -10,7 +10,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
-from pyvlx.opening_device import DualRollerShutter
 
 from . import VeluxConfigEntry
 from .const import DOMAIN
@@ -26,18 +25,19 @@ async def async_setup_entry(
 ) -> None:
     """Set up switch(es) for Velux platform."""
     pyvlx = config_entry.runtime_data.pyvlx
-    async_add_entities(
+    entities: list[SwitchEntity] = [
         VeluxOnOffSwitch(hass, node, config_entry.entry_id)
         for node in pyvlx.nodes
         if isinstance(node, OnOffSwitch)
+    ]
+    entities.append(VeluxHouseStatusMonitor(config_entry.entry_id, pyvlx))
+    entities.append(VeluxHeartbeat(config_entry.entry_id, pyvlx))
+    entities.append(VeluxHeartbeatLoadAllStates(config_entry.entry_id, pyvlx))
+    entities.extend(
+        VeluxDefaultVelocityUsedSwitch(hass, node, config_entry.entry_id)
+        for node in pyvlx.nodes
+        if isinstance(node, OpeningDevice) and not isinstance(node, DualRollerShutter)
     )
-    entities: list = []
-    entities.append(VeluxHouseStatusMonitor(config_entry.entry_id, config_entry.runtime_data))
-    entities.append(VeluxHeartbeat(config_entry.entry_id, config_entry.runtime_data))
-    entities.append(VeluxHeartbeatLoadAllStates(config_entry.entry_id, config_entry.runtime_data))
-    for node in pyvlx.nodes:
-        if isinstance(node, OpeningDevice) and not isinstance(node, DualRollerShutter):
-            entities.append(VeluxDefaultVelocityUsedSwitch(node, config_entry.entry_id))
     async_add_entities(entities)
 
 
@@ -70,44 +70,41 @@ class VeluxOnOffSwitch(VeluxEntity, SwitchEntity):
 class VeluxDefaultVelocityUsedSwitch(VeluxEntity, SwitchEntity, RestoreEntity):
     """Representation of a Velux physical switch."""
 
-    _attr_has_entity_name = True
     _attr_device_class = SwitchDeviceClass.SWITCH
     _attr_entity_category = EntityCategory.CONFIG
+    _attr_name = "Use Default Velocity"
 
-    def __init__(self, node: OpeningDevice, config_entry_id: str) -> None:
-        """Initialize the cover."""
-        self.node: OpeningDevice = node
-        super().__init__(node, config_entry_id)
+    node: OpeningDevice
+
+    def __init__(
+        self, hass: HomeAssistant, node: OpeningDevice, config_entry_id: str
+    ) -> None:
+        """Initialize the switch."""
+        super().__init__(hass, node, config_entry_id)
         self._attr_unique_id = f"{self._attr_unique_id}_use_default_velocity"
-        self._attr_name = self.node.name + " Use Default Velocity"
 
     async def async_added_to_hass(self) -> None:
         """Restore state from last state."""
         await super().async_added_to_hass()
-        s = await self.async_get_last_state()
-
-        if s is not None and s.state is not None and s.state == "on":
-            self.turn_on()
-        else:
-            self.turn_off()
+        last_state = await self.async_get_last_state()
+        self.node.use_default_velocity = (
+            last_state is not None and last_state.state == "on"
+        )
 
     @property
     def is_on(self) -> bool:
         """Return true if on."""
         return self.node.use_default_velocity
 
-    def turn_on(self, **kwargs: Any) -> None:
+    async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn the entity on."""
         self.node.use_default_velocity = True
+        self.async_write_ha_state()
 
-    def turn_off(self, **kwargs: Any) -> None:
+    async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the entity off."""
         self.node.use_default_velocity = False
-
-    @property
-    def is_on(self) -> bool:
-        """Return true if light is on."""
-        return self.node.use_default_velocity
+        self.async_write_ha_state()
 
 
 
@@ -117,12 +114,12 @@ class VeluxHouseStatusMonitor(SwitchEntity):
     _attr_has_entity_name = True
     _attr_device_class = SwitchDeviceClass.SWITCH
     _attr_entity_category = EntityCategory.CONFIG
+    _attr_name = "House Status Monitor"
 
     def __init__(self, config_entry_id: str, pyvlx: PyVLX) -> None:
         """Initialize the switch."""
         self.pyvlx: PyVLX = pyvlx
         self._attr_unique_id = f"{config_entry_id}_house-status-monitor"
-        self._attr_name = "House Status Monitor"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"gateway_{config_entry_id}")},
         )
@@ -132,18 +129,17 @@ class VeluxHouseStatusMonitor(SwitchEntity):
         """Return true if on."""
         return self.pyvlx.klf200.house_status_monitor_enabled
 
+    @wrap_pyvlx_call_exceptions
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn the switch on."""
         await self.pyvlx.klf200.house_status_monitor_enable(pyvlx=self.pyvlx)
+        self.async_write_ha_state()
 
+    @wrap_pyvlx_call_exceptions
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the switch off."""
         await self.pyvlx.klf200.house_status_monitor_disable(pyvlx=self.pyvlx)
-
-    @property
-    def is_on(self) -> bool:
-        """Return true if light is on."""
-        return self.pyvlx.klf200.house_status_monitor_enabled
+        self.async_write_ha_state()
 
 
 
@@ -153,12 +149,12 @@ class VeluxHeartbeat(SwitchEntity):
     _attr_has_entity_name = True
     _attr_device_class = SwitchDeviceClass.SWITCH
     _attr_entity_category = EntityCategory.CONFIG
+    _attr_name = "Heartbeat"
 
     def __init__(self, config_entry_id: str, pyvlx: PyVLX) -> None:
-        """Initialize the cover."""
+        """Initialize the switch."""
         self.pyvlx: PyVLX = pyvlx
         self._attr_unique_id = f"{config_entry_id}_heartbeat"
-        self._attr_name = "Heartbeat"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"gateway_{config_entry_id}")},
         )
@@ -168,18 +164,15 @@ class VeluxHeartbeat(SwitchEntity):
         """Return true if on."""
         return not self.pyvlx.heartbeat.stopped
 
-    def turn_on(self, **kwargs: Any) -> None:
+    async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn the switch on."""
-        self.pyvlx.heartbeat.start()
+        await self.pyvlx.heartbeat.start()
+        self.async_write_ha_state()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the switch off."""
         await self.pyvlx.heartbeat.stop()
-
-    @property
-    def is_on(self) -> bool:
-        """Return true if light is on."""
-        return not self.pyvlx.heartbeat.stopped
+        self.async_write_ha_state()
 
 
 
@@ -189,12 +182,12 @@ class VeluxHeartbeatLoadAllStates(SwitchEntity):
     _attr_has_entity_name = True
     _attr_device_class = SwitchDeviceClass.SWITCH
     _attr_entity_category = EntityCategory.CONFIG
+    _attr_name = "Load all states on Heartbeat"
 
     def __init__(self, config_entry_id: str, pyvlx: PyVLX) -> None:
-        """Initialize the number entity."""
+        """Initialize the switch."""
         self.pyvlx = pyvlx
         self._attr_unique_id = f"{config_entry_id}_heartbeat-load-all-states"
-        self._attr_name = "Load all states on Heartbeat"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"gateway_{config_entry_id}")},
         )
@@ -204,16 +197,13 @@ class VeluxHeartbeatLoadAllStates(SwitchEntity):
         """Return true if on."""
         return self.pyvlx.heartbeat.load_all_states
 
-    def turn_on(self, **kwargs: Any) -> None:
+    async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn the switch on."""
         self.pyvlx.heartbeat.load_all_states = True
+        self.async_write_ha_state()
 
-    def turn_off(self, **kwargs: Any) -> None:
+    async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the switch off."""
         self.pyvlx.heartbeat.load_all_states = False
-
-    @property
-    def is_on(self) -> bool:
-        """Return true if light is on."""
-        return self.pyvlx.heartbeat.load_all_states
+        self.async_write_ha_state()
 
